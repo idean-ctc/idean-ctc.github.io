@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HHS Clock</title>
+  <link rel="icon" type="image/png" href="images/HHSclockIcon.png">
+
+  <!-- GOOGLE API (DO NOT DELETE) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@1,14..32,100..900&family=Geist+Pixel&family=Geist+Pixel+Square&family=Geist+Pixel+Grid&family=Geist+Pixel+Circle&family=Geist+Pixel+Triangle&family=Geist+Pixel+Line&display=swap" rel="stylesheet">
+
+  <style>
+      body {
+      margin: 0;
+      background-color: #0b192c; /* Dark background so snow is visible */
+      color: white;
+      font-family: sans-serif;
+    }
+
+    /* Make the canvas cover the entire screen and sit behind/above content safely */
+    #snow-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none; /* Crucial: allows users to click buttons/links behind the snow */
+      z-index: 9999;
+    }
+    :root {
+      --bg-color: #060c1c;
+      --time-color: #ffffff;
+      --date-color: #a2c4ec;
+      --font-family: 'Inter', sans-serif;
+      --font-style: italic;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      padding-left: 10vw;
+      font-family: var(--font-family);
+      font-style: var(--font-style);
+      color: var(--time-color);
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.3s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .clock-container {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      text-align: left;
+      user-select: none;
+    }
+
+    .time-row {
+      display: flex;
+      align-items: baseline;
+      line-height: 0.85;
+    }
+
+    .main-time {
+      font-size: clamp(5rem, 16vw, 14rem);
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      color: var(--time-color);
+    }
+
+    .seconds {
+      font-size: clamp(2rem, 5vw, 4.5rem);
+      font-weight: 700;
+      margin-left: 0.25em;
+      opacity: 0.9;
+      color: var(--time-color);
+    }
+
+    .date-row {
+      font-size: clamp(3rem, 9vw, 8rem);
+      font-weight: 700;
+      color: var(--date-color);
+      margin-top: 0.2em;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 0.4em;
+    }
+
+    .easter-egg-emoticon {
+      display: inline-block;
+      font-family: 'Geist Pixel', monospace;
+      font-style: normal;
+      font-size: 0.8em;
+      color: #ffd700;
+      animation: float 2s infinite ease-in-out;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+
+    /* panelw */
+    .admin-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(4, 8, 18, 0.88);
+      backdrop-filter: blur(12px);
+      display: none;
+      align-items: left;
+      justify-content: left;
+      z-index: 9999;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-style: normal;
+      color: #ffffff;
+    }
+
+    .admin-overlay.active {
+      display: flex;
+    }
+
+    .admin-card {
+      background: #0a0a0a;
+      border-radius: 0px;
+      padding: 2rem;
+      width: 100%;
+      max-width: 480px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .admin-card h2 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+      border-bottom: 1px solid #374151;
+      padding-bottom: 0.75rem;
+    }
+
+    .admin-card h3 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #9ca3af;
+      margin-top: 1.25rem;
+      margin-bottom: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .form-group {
+      margin-bottom: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .form-group label {
+      font-size: 0.9rem;
+      color: #d1d5db;
+    }
+
+    .form-group input[type="color"],
+    .form-group input[type="text"],
+    .form-group select {
+      background: #1f2937;
+      border: 1px solid #4b5563;
+      color: #ffffff;
+      padding: 0.4rem 0.6rem;
+      font-size: 0.9rem;
+    }
+
+    .form-group input[type="text"] {
+      width: 170px;
+    }
+
+    .btn-close {
+      background: #e94848;
+      color: white;
+      border: none;
+      padding: 0.6rem 1.2rem;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+      margin-top: 1.5rem;
+    }
+
+    .btn-close:hover {
+      background: #A33131;
+    }
+
+    .shortcut-hint {
+      font-size: 0.8rem;
+      color: #6b7280;
+      margin-top: 0.75rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <!-- clock -->
+  <div class="clock-container">
+    <div class="time-row">
+      <span class="main-time" id="main-time">09:41</span>
+      <span class="seconds" id="seconds">00</span>
+    </div>
+    <div class="date-row">
+      <span id="date-text">Sat, 11/14</span>
+      <span id="easter-egg-emoticon" class="easter-egg-emoticon" style="display: none;"></span>
+    </div>
+  </div>
+
+  <!-- panel above cliock -->
+  <div class="admin-overlay" id="admin-panel">
+    <div class="admin-card">
+      <h2>Admin Panel</h2>
+
+      <h3>Appearance</h3>
+      <div class="form-group">
+        <label for="cfg-bg-color">Background Color</label>
+        <input type="color" id="cfg-bg-color" value="#060c1c">
+      </div>
+      <div class="form-group">
+        <label for="cfg-time-color">Time Color</label>
+        <input type="color" id="cfg-time-color" value="#ffffff">
+      </div>
+      <div class="form-group">
+        <label for="cfg-date-color">Date Color</label>
+        <input type="color" id="cfg-date-color" value="#a2c4ec">
+      </div>
+      <div class="form-group">
+        <label for="cfg-show-seconds">Show Seconds</label>
+        <input type="checkbox" id="cfg-show-seconds" checked>
+      </div>
+
+      <h3>Easter Egg</h3>
+      <div class="form-group">
+        <label for="cfg-ee-date">Trigger Date (MM/DD)</label>
+        <input type="text" id="cfg-ee-date" value="11/14" placeholder="MM/DD">
+      </div>
+      <div class="form-group">
+        <label for="cfg-ee-font">Emoticon Geist Variant</label>
+        <select id="cfg-ee-font">
+          <option value="'Geist Pixel', monospace">Geist Pixel</option>
+          <option value="'Geist Pixel Square', monospace">Geist Pixel Square</option>
+          <option value="'Geist Pixel Grid', monospace">Geist Pixel Grid</option>
+          <option value="'Geist Pixel Circle', monospace">Geist Pixel Circle</option>
+          <option value="'Geist Pixel Triangle', monospace">Geist Pixel Triangle</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="cfg-ee-emoticon">Emoticon Text</label>
+        <input type="text" id="cfg-ee-emoticon" value=":3" placeholder=":), :o, :}, :]">
+      </div>
+      <div class="form-group">
+        <label for="cfg-ee-force">Force Test Easter Egg</label>
+        <input type="checkbox" id="cfg-ee-force">
+      </div>
+
+      <button class="btn-close" id="btn-save-close">Save & Close</button>
+      <div class="shortcut-hint">Press <strong>ALT SHIFT +</strong> to toggle menu.</div>
+    </div>
+  </div>
+
+  <script>
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+    const settings = {
+      bgColor: localStorage.getItem('clk_bgColor') || '#060c1c',
+      timeColor: localStorage.getItem('clk_timeColor') || '#ffffff',
+      dateColor: localStorage.getItem('clk_dateColor') || '#a2c4ec',
+      showSeconds: localStorage.getItem('clk_showSeconds') !== 'false',
+      eeDate: localStorage.getItem('clk_eeDate') || '11/14',
+      eeFont: localStorage.getItem('clk_eeFont') || "'Geist Pixel', monospace",
+      eeEmoticon: localStorage.getItem('clk_eeEmoticon') || ':3',
+      eeForce: false
+    };
+
+    function applySettings() {
+      document.documentElement.style.setProperty('--bg-color', settings.bgColor);
+      document.documentElement.style.setProperty('--time-color', settings.timeColor);
+      document.documentElement.style.setProperty('--date-color', settings.dateColor);
+      document.getElementById('seconds').style.display = settings.showSeconds ? 'inline' : 'none';
+      
+      document.getElementById('cfg-bg-color').value = settings.bgColor;
+      document.getElementById('cfg-time-color').value = settings.timeColor;
+      document.getElementById('cfg-date-color').value = settings.dateColor;
+      document.getElementById('cfg-show-seconds').checked = settings.showSeconds;
+      document.getElementById('cfg-ee-date').value = settings.eeDate;
+      document.getElementById('cfg-ee-font').value = settings.eeFont;
+      document.getElementById('cfg-ee-emoticon').value = settings.eeEmoticon;
+      document.getElementById('cfg-ee-force').checked = settings.eeForce;
+    }
+
+    function updateClock() {
+      const now = new Date();
+
+      // 12 hr (don't touch or it could break)
+      let hours = now.getHours() % 12;
+      hours = hours ? hours : 12;
+      const formattedHours = String(hours).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      const seconds = String(now.getSeconds()).padStart(2, '0');
+
+      document.getElementById('main-time').textContent = `${formattedHours}:${minutes}`;
+      document.getElementById('seconds').textContent = seconds;
+
+      const dayName = days[now.getDay()];
+      const monthNum = now.getMonth() + 1;
+      const dateNum = now.getDate();
+      document.getElementById('date-text').textContent = `${dayName}, ${monthNum}/${dateNum}`;
+
+      // keybaord smashy smahy
+      const monthStr = String(monthNum).padStart(2, '0');
+      const dateStr = String(dateNum).padStart(2, '0');
+      const currentDateStr = `${monthStr}/${dateStr}`;
+
+      const isEasterEggDay = settings.eeForce || (currentDateStr === settings.eeDate);
+      const emoticonEl = document.getElementById('easter-egg-emoticon');
+
+      if (isEasterEggDay) {
+        emoticonEl.style.fontFamily = settings.eeFont;
+        emoticonEl.textContent = settings.eeEmoticon;
+        emoticonEl.style.display = 'inline-block';
+      } else {
+        emoticonEl.style.display = 'none';
+      }
+    }
+
+    // key command (DON'T TOUCH EVERRR)
+    window.addEventListener('keydown', (e) => {
+      if (e.altKey && e.shiftKey && (e.key === '+' || e.key === '=' || e.code === 'Equal')) {
+        e.preventDefault();
+        const panel = document.getElementById('admin-panel');
+        panel.classList.toggle('active');
+      }
+    });
+
+    document.getElementById('btn-save-close').addEventListener('click', () => {
+      settings.bgColor = document.getElementById('cfg-bg-color').value;
+      settings.timeColor = document.getElementById('cfg-time-color').value;
+      settings.dateColor = document.getElementById('cfg-date-color').value;
+      settings.showSeconds = document.getElementById('cfg-show-seconds').checked;
+      settings.eeDate = document.getElementById('cfg-ee-date').value;
+      settings.eeFont = document.getElementById('cfg-ee-font').value;
+      settings.eeEmoticon = document.getElementById('cfg-ee-emoticon').value;
+      settings.eeForce = document.getElementById('cfg-ee-force').checked;
+
+      localStorage.setItem('clk_bgColor', settings.bgColor);
+      localStorage.setItem('clk_timeColor', settings.timeColor);
+      localStorage.setItem('clk_dateColor', settings.dateColor);
+      localStorage.setItem('clk_showSeconds', settings.showSeconds);
+      localStorage.setItem('clk_eeDate', settings.eeDate);
+      localStorage.setItem('clk_eeFont', settings.eeFont);
+      localStorage.setItem('clk_eeEmoticon', settings.eeEmoticon);
+
+      applySettings();
+      updateClock();
+
+      document.getElementById('admin-panel').classList.remove('active');
+    });
+
+    applySettings();
+    updateClock();
+    setInterval(updateClock, 1000);
+  </script>
+    <canvas id="snow-canvas"></canvas>
+
+  <script>
+    const canvas = document.getElementById('snow-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let width = canvas.width = window.innerWidth;
+    let height = canvas.height = window.innerHeight;
+
+    // Adjust canvas size if the browser window is resized
+    window.addEventListener('resize', () => {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    });
+
+    // Snow configuration
+    const snowflakeCount = 150;
+    const snowflakes = [];
+
+    // Create initial snowflakes
+    for (let i = 0; i < snowflakeCount; i++) {
+      snowflakes.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        radius: Math.random() * 3 + 1,      // Size between 1px and 4px
+        speedY: Math.random() * 1.5 + 0.5,  // Falling speed
+        speedX: Math.random() * 1 - 0.5     // Slight horizontal drift
+      });
+    }
+
+    // Animation loop
+    function drawSnow() {
+      ctx.clearRect(0, 0, width, height); // Clear previous frame
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+      ctx.beginPath();
+
+      for (let i = 0; i < snowflakeCount; i++) {
+        const flake = snowflakes[i];
+        
+        // Draw circle for each flake
+        ctx.moveTo(flake.x, flake.y);
+        ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
+
+        // Update position
+        flake.y += flake.speedY;
+        flake.x += flake.speedX;
+
+        // Reset snowflake to the top when it falls off the bottom
+        if (flake.y > height) {
+          flake.y = -flake.radius;
+          flake.x = Math.random() * width;
+        }
+        // Wrap around horizontally
+        if (flake.x > width) flake.x = 0;
+        if (flake.x < 0) flake.x = width;
+      }
+
+      ctx.fill();
+      requestAnimationFrame(drawSnow); // Loop smoothly at 60fps
+    }
+
+    // Start the animation
+    drawSnow();
+  </script>
+</body>
+</html>
